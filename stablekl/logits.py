@@ -92,7 +92,7 @@ class LogitsKL(torch.autograd.Function):
         kl = rows.mean()
         ctx.save_for_backward(q, w)
         ctx.dt = c.dtype
-        ctx.B = A.shape[0]
+        ctx.B = rows.numel()  # number of rows averaged over (also for 1-D and >2-D inputs)
         return _round_once(kl, a.dtype)
 
     @staticmethod

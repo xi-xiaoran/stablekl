@@ -111,6 +111,22 @@ def test_logits_kl_guarded_rows(a, c):
         assert g == pytest.approx(float(t), rel=1e-6, abs=1e-44)
 
 
+@pytest.mark.parametrize("shape", [(37,), (6, 37), (2, 3, 37), (2, 1, 3, 37)])
+def test_logits_kl_gradient_averages_over_all_rows(shape):
+    # value and gradient must equal those of the same rows flattened to 2-D, whatever the leading shape
+    g = torch.Generator().manual_seed(0)
+    a = torch.randn(shape, generator=g, dtype=torch.float64)
+    c = (a + 0.1 * torch.randn(shape, generator=g, dtype=torch.float64)).requires_grad_(True)
+    out = stablekl.logits_kl(a, c)
+    out.backward()
+    c2 = c.detach().reshape(-1, shape[-1]).requires_grad_(True)
+    ref = torch.nn.functional.kl_div(c2.log_softmax(-1), a.reshape(-1, shape[-1]).log_softmax(-1),
+                                     reduction="batchmean", log_target=True)
+    ref.backward()
+    assert out.item() == pytest.approx(ref.item(), rel=1e-12)
+    assert torch.allclose(c.grad.reshape(-1, shape[-1]), c2.grad, rtol=1e-10, atol=1e-18)
+
+
 def test_logits_kl_is_exactly_zero_for_a_common_offset():
     c = torch.tensor([[0.5, -1.0, 2.0]], requires_grad=True)
     for offset in (-40.0, -0.75, 8.0, 1024.0):

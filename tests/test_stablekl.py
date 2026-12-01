@@ -127,6 +127,17 @@ def test_logits_kl_gradient_averages_over_all_rows(shape):
     assert torch.allclose(c.grad.reshape(-1, shape[-1]), c2.grad, rtol=1e-10, atol=1e-18)
 
 
+def test_logits_kl_rejects_a_teacher_that_requires_grad():
+    t = torch.randn(3, 10, requires_grad=True)
+    s = torch.randn(3, 10, requires_grad=True)
+    with pytest.raises(ValueError, match="teacher_logits"):
+        stablekl.logits_kl(t, s)
+    stablekl.logits_kl(t.detach(), s).backward()          # a constant teacher is fine
+    assert s.grad is not None and t.grad is None
+    with torch.no_grad():                                 # no gradient requested: nothing is dropped
+        stablekl.logits_kl(t, s)
+
+
 def test_logits_kl_is_exactly_zero_for_a_common_offset():
     c = torch.tensor([[0.5, -1.0, 2.0]], requires_grad=True)
     for offset in (-40.0, -0.75, 8.0, 1024.0):

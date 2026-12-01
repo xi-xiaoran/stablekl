@@ -105,4 +105,11 @@ class LogitsKL(torch.autograd.Function):
         return (None, _round_once(g, ctx.dt))
 
 def logits_kl(teacher_logits, student_logits):
+    # The teacher is treated as a constant: no gradient is returned for it.  Refuse rather than drop it silently.
+    if torch.is_grad_enabled() and teacher_logits.requires_grad:
+        raise ValueError(
+            "logits_kl treats teacher_logits as a constant and returns no gradient for it, but teacher_logits "
+            "requires grad. Pass teacher_logits.detach(), or compute the teacher under torch.no_grad(). To train "
+            "both sides, use a KL that differentiates both arguments, e.g. "
+            "kl_divergence(Categorical(logits=t), Categorical(logits=s)).")
     return LogitsKL.apply(teacher_logits, student_logits)

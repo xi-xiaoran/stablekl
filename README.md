@@ -259,6 +259,9 @@ gradient to zero as well. A non-exhaustive list:
 * **`logits_kl` works in float64.** Its result is rounded once from a float64 evaluation and is not certified by
   interval arithmetic. For sharply peaked distributions, differences between probabilities that round to the
   same float64 number are not resolved.
+* **`logits_kl` treats the teacher as a constant.** No gradient flows to `teacher_logits`. If it requires grad
+  while grad mode is on, `logits_kl` raises `ValueError` instead of dropping that gradient silently; detach the
+  teacher or compute it under `torch.no_grad()`.
 * **`kl_div` raises instead of guessing.** If the rounding of a result is still undecided at 16,384 bits of
   interval arithmetic, `stablekl.kl_div` raises `UncertifiedRounding` and returns no value.
 * **Speed.** No fused kernels; see "Cost" above.

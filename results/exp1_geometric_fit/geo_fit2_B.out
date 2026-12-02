@@ -1,0 +1,60 @@
+fp16 {
+ "official": {
+  "true_loss_end_median": 0.07404626703122573,
+  "true_loss_end_max": 0.7297621544237607,
+  "rel_err_p_max": 0.6341754051477597,
+  "last500_path_len_median": 0.4954703970062183,
+  "last500_net_disp_median": 0.0024362150958865472,
+  "last500_max_dist_to_opt_median": 0.2990034748612711
+ },
+ "D": {
+  "true_loss_end_median": 7.482682836077851e-07,
+  "true_loss_end_max": 5.175507828231648e-06,
+  "rel_err_p_max": 0.0030511060259344014,
+  "last500_path_len_median": 0.11490014216503909,
+  "last500_net_disp_median": 0.00032330849686535985,
+  "last500_max_dist_to_opt_median": 0.0013610887807752596
+ }
+}
+start 6; official trajectory; gradient w.r.t. theta; true = exact derivative of the exact KL at the probabilities the loss sees
+steps >= 500: median cosine(official, true) -0.999; fraction with cosine < 0 81.8%; median |official|/|true| 5.63e-01
+6 lowest-cosine steps at distinct positions:
+step | theta1 theta2 | official grad | true grad | |off|/|true| | cosine
+2989 | -4.63289 -7.21669 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+2990 | -4.63289 -7.21623 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+2991 | -4.63289 -7.21629 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+2993 | -4.63289 -7.21518 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+2994 | -4.63289 -7.21417 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+2995 | -4.63289 -7.21375 | (+0.000e+00, +9.697e-01) | (-3.801e-02, -1.722e+00) | 5.63e-01 | -1.000
+gradient field 15x15 around the optimum (half-width 1.16 in theta): cosine(official, true) > 0 at 94.7%, > 0.906 (25 deg) at 53.8%, official exactly 0 at 0.0%
+
+fp32 {
+ "official": {
+  "true_loss_end_median": 6.868315205174871e-09,
+  "true_loss_end_max": 4.911352358848774e-07,
+  "rel_err_p_max": 0.000991160002956949,
+  "last500_path_len_median": 0.005827572325733647,
+  "last500_net_disp_median": 5.5774491039555505e-05,
+  "last500_max_dist_to_opt_median": 0.00016901797958785564
+ },
+ "D": {
+  "true_loss_end_median": 4.028786801128256e-13,
+  "true_loss_end_max": 7.971634546406612e-12,
+  "rel_err_p_max": 3.911554900815075e-06,
+  "last500_path_len_median": 2.384185791015625e-06,
+  "last500_net_disp_median": 4.76837158203125e-07,
+  "last500_max_dist_to_opt_median": 1.1276276846738393e-06
+ }
+}
+start 10; official trajectory; gradient w.r.t. theta; true = exact derivative of the exact KL at the probabilities the loss sees
+steps >= 500: median cosine(official, true) 0.999; fraction with cosine < 0 19.4%; median |official|/|true| 1.12e+00
+6 lowest-cosine steps at distinct positions:
+step | theta1 theta2 | official grad | true grad | |off|/|true| | cosine
+2372 | -4.59511 -6.90686 | (-3.474e-05, +2.527e-04) | (+1.360e-05, -1.007e-04) | 2.51e+00 | -1.000
+2886 | -4.59510 -6.90708 | (-8.762e-06, +1.726e-04) | (+1.928e-05, -3.294e-04) | 5.24e-01 | -1.000
+780 | -4.59511 -6.90671 | (-3.474e-05, -1.141e-04) | (+1.360e-05, +4.214e-05) | 2.69e+00 | -1.000
+759 | -4.59511 -6.90685 | (-3.474e-05, +1.971e-04) | (+1.360e-05, -9.128e-05) | 2.17e+00 | -1.000
+2447 | -4.59510 -6.90664 | (-6.647e-06, -5.903e-05) | (+1.881e-05, +1.136e-04) | 5.16e-01 | -0.999
+765 | -4.59511 -6.90632 | (+8.762e-06, -4.246e-05) | (+1.453e-05, +4.336e-04) | 9.99e-02 | -0.972
+gradient field 15x15 around the optimum (half-width 0.00206 in theta): cosine(official, true) > 0 at 99.6%, > 0.906 (25 deg) at 96.9%, official exactly 0 at 0.0%
+

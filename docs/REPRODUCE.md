@@ -19,6 +19,7 @@ Figures are written to `figures/out/`. Model checkpoints and datasets are downlo
 | Figure 1 (b): identical-start distillation | (same script) | `results/distillation/runs.jsonl` |
 | Figure 2: error rate per KL interval, 16 scalar-family configurations pooled (region R0) | `python figures/fig2_errkl.py` | `results/interface_a/unit_metrics.csv.gz` |
 | Experiment 1 figure: Geometric fit, true KL along training | `python figures/fig_exp1.py` | recomputed (12 starts, Adam, 3,000 steps; CPU) |
+| Experiment 1 numbers: loss and gradient at the optimum, fitting table, two-parameter version | (records) | `results/exp1_geometric_fit/` |
 | Experiment 3 figure: drift vs. learning rate, vocabulary, precision | `python figures/fig_grid_lr.py` | `results/distillation/runs.jsonl` |
 | GPU appendix heatmaps (official CPU / official GPU / ours) | `python figures/heat_paper.py` | `results/heatmaps/*.csv` |
 | All device x interface x method heatmaps | `python figures/heat_all.py` | `results/heatmaps/*.csv` |
@@ -89,12 +90,21 @@ are the reference.
 
 **Experiment 1, fitting a fixed Geometric distribution** (CPU):
 
+The scripts write their outputs into the current directory, so run them from a scratch directory:
+
 ```bash
-python experiments/exp1_geometric_fit/geo_fit.py            # all parameterisations, directions, targets, methods
-python experiments/exp1_geometric_fit/geo_fit2.py A         # 12 starts per setting (figure data)
-python experiments/exp1_geometric_fit/geo_fit2.py B         # gradient and trajectory figures
-python experiments/exp1_geometric_fit/geo_fit_robust.py     # other optimisers and learning rates
+mkdir -p runs/exp1 && cd runs/exp1
+E=../../experiments/exp1_geometric_fit
+python $E/geo_fit.py > geo_fit.out                  # 32 settings x 3 methods: loss and gradient at the optimum (~5 min)
+python $E/geo_fit2.py A                             # 12 starts per setting: fitting table (~6 min)
+python $E/geo_fit2.py B > geo_fit2_B.out            # two-parameter version, gradient comparison, figures (<1 min)
+python $E/geo_fit_robust.py > geo_fit_robust.out    # Adam 1e-3 and SGD, 10,000 steps (~8 min)
+cd ../..
 ```
+
+The released records of these runs are in `results/exp1_geometric_fit/` (see the README there for the fields);
+the JSON and text outputs of a rerun on CPU with the same library versions match them exactly. The paper's
+figure for this experiment is recomputed by `python figures/fig_exp1.py` (Level 0).
 
 **Experiment 2, sequential Bayesian experimental design with Beta posteriors** (CPU):
 

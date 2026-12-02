@@ -1,0 +1,11 @@
+start 10; official trajectory; gradient w.r.t. theta; true = exact derivative of the exact KL at the probabilities the loss sees
+steps >= 500: median cosine(official, true) 0.999; fraction with cosine < 0 19.4%; median |official|/|true| 1.12e+00
+6 lowest-cosine steps at distinct positions:
+step | theta1 theta2 | official grad | true grad | |off|/|true| | cosine
+2372 | -4.59511 -6.90686 | (-3.474e-05, +2.527e-04) | (+1.360e-05, -1.007e-04) | 2.51e+00 | -1.000
+2886 | -4.59510 -6.90708 | (-8.762e-06, +1.726e-04) | (+1.928e-05, -3.294e-04) | 5.24e-01 | -1.000
+780 | -4.59511 -6.90671 | (-3.474e-05, -1.141e-04) | (+1.360e-05, +4.214e-05) | 2.69e+00 | -1.000
+759 | -4.59511 -6.90685 | (-3.474e-05, +1.971e-04) | (+1.360e-05, -9.128e-05) | 2.17e+00 | -1.000
+2447 | -4.59510 -6.90664 | (-6.647e-06, -5.903e-05) | (+1.881e-05, +1.136e-04) | 5.16e-01 | -0.999
+765 | -4.59511 -6.90632 | (+8.762e-06, -4.246e-05) | (+1.453e-05, +4.336e-04) | 9.99e-02 | -0.972
+gradient field 15x15 around the optimum (half-width 0.00206 in theta): cosine(official, true) > 0 at 99.6%, > 0.906 (25 deg) at 96.9%, official exactly 0 at 0.0%

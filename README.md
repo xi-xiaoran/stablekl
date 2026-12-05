@@ -86,7 +86,7 @@ numpy and mpmath.
 |---|---|---|
 | `torch.distributions.kl_divergence(p, q)` | `stablekl.kl_divergence(p, q)` | same-family pairs listed below; autograd w.r.t. the parameters of `p` and `q` |
 | `torch.nn.functional.kl_div(input, target, ...)` | `stablekl.kl_div(input, target, ...)` | same arguments (`reduction`, `log_target`) and semantics |
-| `kl_divergence(Categorical(logits=t), Categorical(logits=s)).mean()` | `stablekl.logits_kl(t, s)` | KL(softmax(t) ‖ softmax(s)) from raw logits, mean over rows; float16, bfloat16, float32 |
+| `kl_divergence(Categorical(logits=t), Categorical(logits=s)).mean()` | `stablekl.logits_kl(t, s)` | KL(softmax(t) ‖ softmax(s)) from raw logits, mean over rows; float16, bfloat16, float32; faster modes below |
 
 **Supported families of `stablekl.kl_divergence`:** Bernoulli (probs, logits), Beta, Binomial (probs, logits),
 Categorical (probs, logits), Cauchy, ContinuousBernoulli (probs, logits), Dirichlet, Exponential, Gamma,
@@ -102,6 +102,61 @@ Pairs of different families raise `NotImplementedError`.
 | `"rewrite"` | evaluated in the input dtype, no wider type | official element formula with repaired backward pass, scaling and boundary handling |
 | `"ours32"` | – | float32 internals for float16 inputs (cheaper, not always correctly rounded) |
 
+**Modes of `logits_kl`.** `stablekl.logits_kl(t, s)` is unchanged: it runs the strict path, the one the paper
+describes and all its results use. Since v1.1.0 two faster modes can be chosen per call.
+
+```python
+stablekl.logits_kl(t, s)                                   # mode="strict", the default
+stablekl.logits_kl(t, s, mode="adaptive")                  # fast pass, strict path for the rows that need it
+stablekl.logits_kl(t, s, mode="adaptive", compiled=True)   # the same, fast pass fused by torch.compile
+stablekl.logits_kl(t, s, mode="fast")                      # fast pass only, no fallback
+```
+
+| `mode` | What it computes | Use it when |
+|---|---|---|
+| `"strict"` (default) | float64, error-free compensation of the logit differences, 16-term series, guarded branches for extreme rows | you want the path of the paper, or the logits may be extreme and the cost does not matter |
+| `"adaptive"` | one float64 pass with a 4-term series for every row; rows it flags are recomputed by the strict path and the batch mean is formed from both | training and evaluation loops; this is the mode to choose for speed |
+| `"fast"` | the same pass with no fallback | the logits are known to be ordinary and a per-row check is not wanted; flagged rows are *not* repaired and can come out as `nan` |
+
+A row is flagged when an intermediate is not finite, when the normaliser cancels heavily, when the logit
+differences `t - s` span more than 30 within the row, or when the student's logits span more than 690 (student
+probabilities that underflow in float64). `stablekl.logits_fast.last_strict_rows()` returns how many rows the last
+`"adaptive"` call sent to the strict path. All modes return exactly zero value and gradient for identical logits
+and treat the teacher as a constant.
+
+*Accuracy.* In `tests/test_logits_modes.py`, `"strict"` and `"adaptive"` stay within one unit in the last place of
+the output format (value and gradient) on ten edge cases in float16, bfloat16 and float32, checked against
+60-digit arithmetic; `"fast"` returns `nan` on four of them (logit gaps of 800 and more). On random logits
+(256 x 151,936; student = teacher + noise, KL from 5e-3 down to 1e-18) the fast pass has a per-row relative
+error of at most 1.2e-13 before the final rounding (strict: 8.7e-16), no row was flagged, and every row equals
+the reference once both are rounded to the precision of the logits. The gradient of the faster modes is cast to
+the student's dtype directly rather than rounded once from float64: identical to strict for float16 and float32
+in these runs, and different in the last place for a few entries per million in bfloat16.
+
+*Cost* on an A100, forward + backward, as a multiple of `F.kl_div` on the same logits in their own precision
+(records and the full tables, including memory and the float32 / float64 casts: `results/logits_modes/`):
+
+| logits | batch x classes | strict | adaptive | adaptive, compiled |
+|---|---|---|---|---|
+| float32 | 64 x 32,768 | 8.9× | 5.3× | 2.1× |
+| float32 | 32 x 151,936 | 10.8× | 5.9× | 1.8× |
+| float32 | 512 x 151,936 | 11.9× | 5.7× | 1.1× |
+| bfloat16 | 64 x 32,768 | 11.2× | 6.4× | 3.0× |
+| bfloat16 | 32 x 151,936 | 23.1× | 11.6× | 4.2× |
+| bfloat16 | 512 x 151,936 | 25.9× | 10.8× | 2.0× |
+| float16 | 64 x 32,768 | 11.4× | 6.6× | 3.1× |
+| float16 | 32 x 151,936 | 23.6× | 11.9× | 4.2× |
+| float16 | 512 x 151,936 | 26.0× | 10.8× | not measured |
+
+Peak memory at 512 x 151,936 in float32: official 1.8 GB, strict 8.1 GB, adaptive 5.6 GB, adaptive compiled
+1.8 GB.
+
+*`compiled=True`* needs a PyTorch build in which `torch.compile` works for your device. The first call with a
+new input shape or dtype compiles (seconds), and PyTorch keeps at most 8 such specialisations of a function by
+default; beyond that it prints a warning and runs the uncompiled pass, which gives the same values at the
+`adaptive` cost. It therefore pays off for fixed batch shapes. With shapes that change from batch to batch
+(variable sequence lengths), pad to a fixed shape or use `compiled=False`.
+
 **Two things to know.**
 
 * `stablekl.kl_div` returns the exact KL *of the tensors it is given*. If the target is `softmax(x)` and the
@@ -115,7 +170,9 @@ Pairs of different families raise `NotImplementedError`.
 `mode="ours"` costs 3.4–12× the official call for Exponential, Laplace, Poisson, Normal and Bernoulli (`"rewrite"`:
 2.4–5.9×); Gamma and Beta are much slower (about 30× and 320×) because their repairs evaluate a quadrature.
 The repaired `kl_div` is 27–59× slower than the official compiled kernel on a GPU (28–222× on CPU, growing with
-the number of classes), and `logits_kl` 3–22×. Timing scripts: `experiments/cost/`.
+the number of classes), and `logits_kl` in its default mode 3–22× in the configurations of the paper's cost table
+and 8.9–26× at the sizes of the modes table above (1.1–4.2× there with `mode="adaptive", compiled=True`).
+Timing scripts: `experiments/cost/`.
 
 ## What is wrong with the official implementations
 
@@ -147,7 +204,8 @@ and is correctly rounded on all 567 million scored components of `F.kl_div`.
 stablekl/                    the package
   closed_form.py             kl_divergence: dispatch on the distribution family
   api_b.py, interface_b.py   kl_div
-  logits.py                  logits_kl
+  logits.py                  logits_kl (strict path and the mode switch)
+  logits_fast.py             the fast pass of logits_kl's modes "adaptive" and "fast"
   _closed/                   one module per family: repaired formula, analytic gradients, both modes
 tests/                       unit tests of the package
 benchmark/
@@ -259,6 +317,9 @@ gradient to zero as well. A non-exhaustive list:
 * **`logits_kl` works in float64.** Its result is rounded once from a float64 evaluation and is not certified by
   interval arithmetic. For sharply peaked distributions, differences between probabilities that round to the
   same float64 number are not resolved.
+* **Faster modes of `logits_kl`.** `mode="fast"` does not repair the rows it would flag; use `"adaptive"` unless
+  the logits are known to be ordinary. The paper's experiments use the default strict path only. `compiled=True`
+  specialises on the input shape (see "Modes of `logits_kl`").
 * **`logits_kl` treats the teacher as a constant.** No gradient flows to `teacher_logits`. If it requires grad
   while grad mode is on, `logits_kl` raises `ValueError` instead of dropping that gradient silently; detach the
   teacher or compute it under `torch.no_grad()`.

@@ -104,7 +104,18 @@ class LogitsKL(torch.autograd.Function):
             g = torch.where(ctx.far.unsqueeze(-1), G.double() / ctx.B * ctx.g_far, g)
         return (None, _round_once(g, ctx.dt))
 
-def logits_kl(teacher_logits, student_logits):
+def logits_kl(teacher_logits, student_logits, mode="strict", compiled=False):
+    """KL(softmax(teacher_logits) || softmax(student_logits)), mean over rows.
+
+    mode="strict" (default)  the path of the paper: float64, error-free compensation, 16-term series, guarded rows.
+    mode="adaptive"          a faster float64 pass for every row; rows it flags are recomputed by the strict path.
+    mode="fast"              the faster pass alone, without the fallback.
+    compiled=True            run the faster pass through torch.compile (modes "adaptive" and "fast" only).
+    See stablekl/logits_fast.py and the README for what each mode guarantees."""
+    if mode not in ("strict", "adaptive", "fast"):
+        raise ValueError("mode must be 'strict', 'adaptive' or 'fast'")
+    if compiled and mode == "strict":
+        raise ValueError("compiled=True applies to mode='adaptive' and mode='fast' only")
     # The teacher is treated as a constant: no gradient is returned for it.  Refuse rather than drop it silently.
     if torch.is_grad_enabled() and teacher_logits.requires_grad:
         raise ValueError(
@@ -112,4 +123,7 @@ def logits_kl(teacher_logits, student_logits):
             "requires grad. Pass teacher_logits.detach(), or compute the teacher under torch.no_grad(). To train "
             "both sides, use a KL that differentiates both arguments, e.g. "
             "kl_divergence(Categorical(logits=t), Categorical(logits=s)).")
-    return LogitsKL.apply(teacher_logits, student_logits)
+    if mode == "strict":
+        return LogitsKL.apply(teacher_logits, student_logits)
+    from .logits_fast import _FastKL
+    return _FastKL.apply(teacher_logits, student_logits, mode == "adaptive", bool(compiled))

@@ -6,7 +6,8 @@ Each cell: largest relative error of the KL value / largest relative L2 error of
 "barron" and "amos" are our PyTorch re-implementations of the methods as the papers describe them, run in the precision
 of the logits; the value in the "barron" column is CE - H(p), which the paper does not define. Rows whose reference KL is
 below the smallest normal number of the output format are skipped (`rows` counts those used).
-Half a unit in the last place is 6e-8 (float32), 2.4e-4 (float16) and 3.9e-3 (bfloat16).
+A correctly rounded result has a relative error of at most the unit roundoff: 6.0e-8 (float32), 4.9e-4 (float16)
+and 3.9e-3 (bfloat16).
 
 ## Special inputs (64 classes)
 

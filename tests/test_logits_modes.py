@@ -49,6 +49,9 @@ CASES = {  # name: (teacher, student)
     'overflowing intermediate': ([800., 0., -5.], [0., 800., -5.]),
     'near equal': ([0.3, -1.2, 2.5, 0.0], [0.3001220703125, -1.2, 2.5, 0.0]),
     'tiny logits': ([1e-12, 5., -3.], [2e-12, 5., -3.]),
+    # both concentrated on one class: the gradient of that class is tiny and must not round to zero (v1.1.1)
+    'peaked on one class': ([60., 1.25, -0.5, 2.], [60., 1.3125, -0.5, 2.]),
+    'peaked, margin 40': ([40., 1.25, -0.5, 2.], [40.0625, 1.3125, -0.5, 2.]),
 }
 
 

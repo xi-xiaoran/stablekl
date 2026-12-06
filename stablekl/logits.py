@@ -71,14 +71,18 @@ class LogitsKL(torch.autograd.Function):
         A, C = (a.detach().double(), c.detach().double())
         u = A - C
         q = torch.softmax(C, -1)
-        S = (q * torch.expm1(u)).sum(-1, keepdim=True)
+        # Centre the difference at the student's largest logit (as the guarded rows and the fast pass do).  Without
+        # it, w at that class is u - log1p(S) with log1p(S) ~ u, and for a student concentrated on one class the
+        # subtraction leaves an absolute error of about 1e-17 where the true value can be far smaller: the gradient
+        # of that class came out as 0 and the row's gradient no longer summed to zero (fixed in v1.1.1).
+        uc = u - torch.gather(u, -1, C.argmax(-1, keepdim=True))
+        S = (q * torch.expm1(uc)).sum(-1, keepdim=True)
         delta = torch.log1p(S)
-        w = u - delta
-        # Guarded rows: the float64 difference u lost bits (lo != 0), 1 + S cancels (the teacher's logits lie
-        # below the student's by a common offset), or an intermediate overflowed.
+        w = uc - delta
+        # Guarded rows: the float64 difference u lost bits (lo != 0), 1 + S cancels, or an intermediate overflowed.
         bb = u - A
         lo = (A - (u - bb)) + (-C - bb)
-        bad = ((lo != 0) | ~torch.isfinite(w)).any(-1) | (S.squeeze(-1) < -0.5) | ((q < _TINY) & (u > 0)).any(-1)
+        bad = ((lo != 0) | ~torch.isfinite(w)).any(-1) | (S.squeeze(-1) < -0.5) | ((q < _TINY) & ((u > 0) | (uc > 0))).any(-1)
         far = None
         if bool(bad.any()):
             w, over, pw, far, row_far, g_far = _guarded(A, C, u, lo, q, w, bad)

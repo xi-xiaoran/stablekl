@@ -125,13 +125,30 @@ probabilities that underflow in float64). `stablekl.logits_fast.last_strict_rows
 and treat the teacher as a constant.
 
 *Accuracy.* In `tests/test_logits_modes.py`, `"strict"` and `"adaptive"` stay within one unit in the last place of
-the output format (value and gradient) on ten edge cases in float16, bfloat16 and float32, checked against
+the output format (value and gradient) on twelve edge cases in float16, bfloat16 and float32, checked against
 60-digit arithmetic; `"fast"` returns `nan` on four of them (logit gaps of 800 and more). On random logits
 (256 x 151,936; student = teacher + noise, KL from 5e-3 down to 1e-18) the fast pass has a per-row relative
 error of at most 1.2e-13 before the final rounding (strict: 8.7e-16), no row was flagged, and every row equals
 the reference once both are rounded to the precision of the logits. The gradient of the faster modes is cast to
 the student's dtype directly rather than rounded once from float64: identical to strict for float16 and float32
 in these runs, and different in the last place for a few entries per million in bfloat16.
+
+*Fixed in v1.1.1 (strict path, gradient only).* Up to v1.1.0 the strict path centred the logit differences at the
+student's largest logit only in its guarded rows. In the other rows the gradient of the student's top class was
+formed as a difference of two nearly equal numbers, with an absolute error of about 1e-17. This is invisible unless
+teacher and student are both concentrated on the same class and differ slightly: with a margin of 30 between the
+top logit and the rest the relative error of the row's gradient was about 2e-6, with a margin of 40 a few per cent,
+and with a margin of 60 the top-class entry was returned as 0 and the row's gradient no longer summed to zero. The
+strict path now centres every row, as `"adaptive"` and `"fast"` always did (they were not affected). Values are
+unchanged. For float16, bfloat16 and float32 logits, value and gradient are bit-identical to v1.1.0 on the 36
+ordinary configurations we compared; for float64 logits individual gradient entries change by 1e-15 to 1e-10
+relative, and the gradient as a whole stays within 2e-16 of the reference in both versions.
+Two test cases with a concentrated teacher were added.
+
+*Other methods on the same logits.* `experiments/related_methods/compare_logits_methods.py` evaluates, against
+50-digit arithmetic, the official call, the soft-target cross-entropy of Barron et al. (arXiv:2610.31642) and the
+forward KL of Amos (arXiv:2611.18511), both re-implemented by us in PyTorch as their papers describe them and run in
+the precision of the logits, and `logits_kl`; the table is in `results/related_methods/`.
 
 *Cost* on an A100, forward + backward, as a multiple of `F.kl_div` on the same logits in their own precision
 (records and the full tables, including memory and the float32 / float64 casts: `results/logits_modes/`):

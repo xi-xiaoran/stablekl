@@ -151,22 +151,31 @@ forward KL of Amos (arXiv:2611.18511), both re-implemented by us in PyTorch as t
 the precision of the logits, and `logits_kl`; the table is in `results/related_methods/`.
 
 *Cost* on an A100, forward + backward, as a multiple of `F.kl_div` on the same logits in their own precision
-(records and the full tables, including memory and the float32 / float64 casts: `results/logits_modes/`):
+(measured with v1.1.0; records, CPU timings and memory: `results/cost_modes/`). The last two columns answer whether
+the comparison is fair to the official call: it can be compiled with `torch.compile` as well.
 
-| logits | batch x classes | strict | adaptive | adaptive, compiled |
-|---|---|---|---|---|
-| float32 | 64 x 32,768 | 8.9× | 5.3× | 2.1× |
-| float32 | 32 x 151,936 | 10.8× | 5.9× | 1.8× |
-| float32 | 512 x 151,936 | 11.9× | 5.7× | 1.1× |
-| bfloat16 | 64 x 32,768 | 11.2× | 6.4× | 3.0× |
-| bfloat16 | 32 x 151,936 | 23.1× | 11.6× | 4.2× |
-| bfloat16 | 512 x 151,936 | 25.9× | 10.8× | 2.0× |
-| float16 | 64 x 32,768 | 11.4× | 6.6× | 3.1× |
-| float16 | 32 x 151,936 | 23.6× | 11.9× | 4.2× |
-| float16 | 512 x 151,936 | 26.0× | 10.8× | not measured |
+| logits | batch x classes | strict | adaptive | adaptive, compiled | official, compiled | adaptive compiled / official compiled |
+|---|---|---|---|---|---|---|
+| float32 | 64 x 1,024 | 4.1× | 3.6× | 1.6× | 1.45× | 1.1× |
+| float32 | 64 x 32,768 | 12× | 7.1× | 2.1× | 1.67× | 1.2× |
+| float32 | 32 x 151,936 | 11× | 5.8× | 1.8× | 0.82× | 2.2× |
+| float32 | 512 x 151,936 | 12× | 5.7× | 1.1× | 0.44× | 2.5× |
+| bfloat16 | 64 x 1,024 | 5.5× | 4.3× | 2.3× | 1.37× | 1.7× |
+| bfloat16 | 64 x 32,768 | 11× | 6.5× | 3.0× | 1.88× | 1.6× |
+| bfloat16 | 32 x 151,936 | 23× | 12× | 4.2× | 1.54× | 2.7× |
+| bfloat16 | 512 x 151,936 | 26× | 11× | 2.0× | 0.43× | 4.6× |
+| float16 | 64 x 1,024 | 5.5× | 4.3× | 2.3× | 1.35× | 1.7× |
+| float16 | 64 x 32,768 | 11× | 6.5× | 3.0× | 1.89× | 1.6× |
+| float16 | 32 x 151,936 | 24× | 12× | 4.3× | 1.57× | 2.7× |
+| float16 | 512 x 151,936 | 26× | 11× | 2.0× | 0.43× | 4.6× |
+
+Compiled, the official call is faster for the largest inputs and slower for the smaller ones, so the compiled
+adaptive mode costs 1.1–4.3× the uncompiled and 1.1–4.6× the compiled official call. On four CPU threads the strict
+mode costs 9–28× and the adaptive mode 3.8–12×. The strict path of v1.1.1 centres every row and is 0–7% slower than
+that of v1.1.0 in a CPU comparison of the two versions; the other modes are unchanged.
 
 Peak memory at 512 x 151,936 in float32: official 1.8 GB, strict 8.1 GB, adaptive 5.6 GB, adaptive compiled
-1.8 GB.
+1.8 GB, official compiled 0.6 GB; in float16 or bfloat16: official 0.9 GB, adaptive compiled 1.5 GB.
 
 *`compiled=True`* needs a PyTorch build in which `torch.compile` works for your device. The first call with a
 new input shape or dtype compiles (seconds), and PyTorch keeps at most 8 such specialisations of a function by
@@ -187,8 +196,8 @@ default; beyond that it prints a warning and runs the uncompiled pass, which giv
 `mode="ours"` costs 3.4–12× the official call for Exponential, Laplace, Poisson, Normal and Bernoulli (`"rewrite"`:
 2.4–5.9×); Gamma and Beta are much slower (about 30× and 320×) because their repairs evaluate a quadrature.
 The repaired `kl_div` is 27–59× slower than the official compiled kernel on a GPU (28–222× on CPU, growing with
-the number of classes), and `logits_kl` in its default mode 3–22× in the configurations of the paper's cost table
-and 8.9–26× at the sizes of the modes table above (1.1–4.2× there with `mode="adaptive", compiled=True`).
+the number of classes), and `logits_kl` in its default mode 4.1–26× in the configurations of the table above
+(1.1–4.3× there with `mode="adaptive", compiled=True`).
 Timing scripts: `experiments/cost/`.
 
 ## What is wrong with the official implementations

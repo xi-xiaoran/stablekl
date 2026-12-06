@@ -1,0 +1,144 @@
+{
+ "env": {
+  "torch": "2.4.0+cu124",
+  "stablekl": "1.1.0",
+  "stablekl_commit": "e2b17201f4578112b6edd75e593b4805dfc71d7c",
+  "device": "cpu",
+  "threads": 4
+ },
+ "rows": [
+  {
+   "dtype": "fp32",
+   "B": 64,
+   "V": 1024,
+   "ms": {
+    "official": 0.2858350984752178,
+    "fp64": 0.601345906034112,
+    "strict": 3.386111161671579,
+    "adaptive": 1.072938204742968
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  },
+  {
+   "dtype": "fp32",
+   "B": 64,
+   "V": 32768,
+   "ms": {
+    "official": 4.564002039842308,
+    "fp64": 11.054834234528244,
+    "strict": 59.04564820230007,
+    "adaptive": 30.307657085359097
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  },
+  {
+   "dtype": "fp32",
+   "B": 32,
+   "V": 151936,
+   "ms": {
+    "official": 10.105879977345467,
+    "fp64": 35.04327358677983,
+    "strict": 174.58756000269204,
+    "adaptive": 82.80784485395998
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  },
+  {
+   "dtype": "bf16",
+   "B": 64,
+   "V": 1024,
+   "ms": {
+    "official": 0.2488461555913091,
+    "fp64": 0.5988082149997354,
+    "strict": 2.251644595526159,
+    "adaptive": 1.1644381564110518
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  },
+  {
+   "dtype": "bf16",
+   "B": 64,
+   "V": 32768,
+   "ms": {
+    "official": 2.955181524157524,
+    "fp64": 9.673851309344172,
+    "strict": 53.31477732397616,
+    "adaptive": 24.431068217381835
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  },
+  {
+   "dtype": "bf16",
+   "B": 32,
+   "V": 151936,
+   "ms": {
+    "official": 7.172172074206173,
+    "fp64": 32.908951747231185,
+    "strict": 201.22700894717127,
+    "adaptive": 84.9267307203263
+   },
+   "peak_mb": {
+    "official": null,
+    "fp64": null,
+    "strict": null,
+    "adaptive": null
+   },
+   "strict_rows": {
+    "adaptive": 0
+   },
+   "compiled_graphs": null,
+   "official_c_graphs": null
+  }
+ ],
+ "failed": []
+}

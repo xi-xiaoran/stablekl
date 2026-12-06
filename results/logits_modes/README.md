@@ -1,6 +1,9 @@
 # Modes of `logits_kl`: cost and accuracy on a GPU
 
-Records behind the README's table of `logits_kl` modes. One run on an NVIDIA A100 (40 GB), torch 2.4.0+cu124.
+An earlier run of the cost of the `logits_kl` modes and their accuracy on a GPU: one run on an NVIDIA A100 (40 GB),
+torch 2.4.0+cu124. The cost table of the README and of the paper now quotes the later run in `results/cost_modes/`,
+which has twelve configurations, CPU timings and the compiled official call; this folder is kept as measured and
+remains the record of the accuracy tables and of the edge cases on the GPU.
 
 | File | Content |
 |---|---|
